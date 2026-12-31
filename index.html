@@ -10376,7 +10376,7 @@ body.layout-portrait:not(.printing-a4) #left-sidebar #btn-class-manager{box-shad
             const createBtn = doc.getElementById('btn-class-manager');
             if (createBtn) createBtn.classList.add('hidden');
 
-            ['cloud-modal', 'cloud-toast'].forEach(id => { const el = doc.getElementById(id); if (el) el.remove(); });
+            ['cloud-modal', 'cloud-toast', 'tk-fab', 'tk-fab2', 'tk-box'].forEach(id => { const el = doc.getElementById(id); if (el) el.remove(); });
             const bootScript = doc.createElement('script');
             bootScript.textContent = `${(window.CloudSync && CloudSync.embedSnippet()) || ''}window.__LOCKED_STUDENT_PAYLOAD__ = "${encoded}";`;
             doc.head.appendChild(bootScript);
@@ -10751,7 +10751,7 @@ body.layout-portrait:not(.printing-a4) #left-sidebar #btn-class-manager{box-shad
             const oldEmbed = doc.getElementById('embedded-library-script');
             if (oldEmbed) oldEmbed.remove();
             try { doc.documentElement.classList.remove('is-hosted'); const eb = doc.getElementById('btn-export-github-html'); if (eb) { eb.style.display = ''; eb.disabled = false; } } catch (e) {}   // [CODE63] ban xuat ra tu quyet dinh an/hien khi mo
-            ['cloud-modal', 'cloud-toast'].forEach(id => { const el = doc.getElementById(id); if (el) el.remove(); });
+            ['cloud-modal', 'cloud-toast', 'tk-fab', 'tk-fab2', 'tk-box'].forEach(id => { const el = doc.getElementById(id); if (el) el.remove(); });
 
             ['editor-modal', 'library-modal', 'class-modal', 'matrix-builder-modal', 'word-import-modal', 'mix-modal', 'share-link-modal', 'qr-zoom-modal', 'custom-modal'].forEach(id => {
                 const modalEl = doc.getElementById(id);
@@ -20041,7 +20041,7 @@ body.layout-portrait:not(.printing-a4) #left-sidebar #btn-class-manager{box-shad
             '<p class="c83-quick-t">Soạn đề mới trong vài bước</p>' +
             '<p class="c83-quick-p">Nhấn dấu <b>+</b> để tạo nhanh đề thi, hoặc chọn một nút xung quanh.</p></div></section>';
         s += '</div>';
-        s += '<div class="c164-credit">🎨 ' + H(window.CODE164Designer ? window.CODE164Designer.line() : 'Design: ThS Nguyễn Phú Hoạt') + '</div>';   /* [CODE164] */
+        s += '<div class="c164-credit">🎨 ' + H(window.CODE164Designer ? window.CODE164Designer.line() : 'Design: Trần Đình Thịnh') + '</div>';   /* [CODE164] */
         return s;
     }
 
@@ -24736,12 +24736,12 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
 
 <script id="code164-designer">
 /* [CODE164] "Design: <tên>" trên trang chủ và màn hình đăng nhập = tên GIÁO VIÊN ĐĂNG NHẬP LẦN ĐẦU TIÊN.
-   - Chưa có giáo viên nào đăng nhập: hiển thị mặc định "Design: ThS Nguyễn Phú Hoạt".
+   - Chưa có giáo viên nào đăng nhập: hiển thị mặc định "Design: Trần Đình Thịnh".
    - Lần đăng nhập giáo viên đầu tiên: lưu tên (localStorage) và đẩy 1 lần lên Firebase s/meta/designer (chỉ vài chục byte) để máy khác / máy học sinh cùng thấy.
    - Tiết kiệm Firebase: đã đồng bộ xong thì KHÔNG đọc/ghi thêm; máy chưa có tên chỉ kiểm tra tối đa 6 giờ/lần. Tên đã lưu không bị đổi khi giáo viên sửa họ tên sau này. */
 (function () {
     'use strict';
-    var LS = 'matrix_designer_v1', LSC = 'matrix_designer_chk_v1', DEFAULT = 'ThS Nguyễn Phú Hoạt', PATH = 'meta/designer', GAP = 6 * 3600e3, busy = false;
+    var LS = 'matrix_designer_v1', LSC = 'matrix_designer_chk_v1', DEFAULT = 'Trần Đình Thịnh', PATH = 'meta/designer', GAP = 6 * 3600e3, busy = false;
     function ls(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
     function lss(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     function clean(n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, 80); }
@@ -24782,7 +24782,8 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
 })();
 </script>
 <style>#hs-btn-register,#login-hs-menu p{display:none!important}
-.tk-fab{position:fixed;left:8px;bottom:8px;z-index:9000;background:#1e3a8a;color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px}
+.tk-fab{position:fixed;left:calc(50% - 165px)!important;top:6px;z-index:9000;background:#1e3a8a;color:#fff;border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px}
+#tk-fab2{left:calc(50% + 10px)!important}
 #tk-box{position:fixed;inset:0;z-index:99999;background:#0f172acc;display:flex;align-items:center;justify-content:center;padding:12px}
 #tk-box>div{background:#fff;color:#0f172a;border-radius:16px;padding:18px;width:100%;max-width:640px;max-height:90vh;overflow:auto;font-size:15px}
 #tk-box input,#tk-box textarea{width:100%;border:2px solid #cbd5e1;border-radius:10px;padding:8px;margin:5px 0}
@@ -24887,7 +24888,7 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
     f.onclick = hs ? changePass : manage;
   }, 800);
 })();
-</script><button id="tk-fab" class="tk-fab" style="">👥 Tài khoản HS</button>
+</script>
 <script id="tk-vault-script">
 (function () {
   var $ = function (i) { return document.getElementById(i); };
@@ -24945,6 +24946,29 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
     f.style.display = m && m.classList.contains('hidden') && !document.body.classList.contains('is-student') && !document.documentElement.classList.contains('is-hosted') && code() ? '' : 'none';
   }, 800);
 })();
-</script><button id="tk-fab2" class="tk-fab" style="left: 175px;">🔐 Tự đồng bộ</button>
+</script>
 
+<style id="tk-skin">
+/* Giao diện "bảng xanh, phấn vàng" - chỉ đổi màu và khoảng cách */
+:root{--bang:#12463b;--bang2:#0b312a;--phan:#ffd45c;--giay:#f4f7f2;--muc:#15332c}
+body{background:var(--giay)!important}
+#left-sidebar{background:linear-gradient(170deg,var(--bang),var(--bang2))!important;border:6px solid #b98a55!important;border-radius:20px!important;overflow-y:auto!important}
+#user-box{background:#ffffff12!important;border:1px dashed #ffffff55!important}
+#user-box *{color:#fff!important}
+#bottom-controls-grid{gap:8px!important;margin-top:10px!important}
+#left-sidebar .side-btn{background:#ffffff10!important;color:#fff!important;border:1.5px solid #ffffff30!important;border-radius:14px!important;box-shadow:none!important;min-height:0!important;padding-top:9px!important;padding-bottom:9px!important;font-size:17px!important;transition:background .15s,color .15s}
+#left-sidebar .side-btn:hover,#left-sidebar .side-btn:focus-visible{background:var(--phan)!important;color:var(--muc)!important;border-color:var(--phan)!important}
+#left-sidebar #btn-logout{color:#ffb4a8!important;border-color:#ffb4a866!important}
+#left-sidebar #btn-logout:hover{background:#c2412d!important;color:#fff!important}
+#right-pane{border:1px solid #d5e2da!important;border-radius:20px!important;box-shadow:0 10px 30px #12463b18!important}
+#questions-container>.h-full{background:linear-gradient(#12463b0d 1px,transparent 1px) 0 0/100% 34px,#fffef8!important;border-color:#12463b40!important}
+#login-modal{background:#0b312ae6!important}
+#login-hero{background:var(--bang)!important;border-bottom:6px solid #b98a55}
+#login-design-line{color:var(--phan)!important}
+#login-submit-btn,#hs-btn-login{background:var(--phan)!important;color:var(--muc)!important}
+#library-modal>div>div:first-child,#class-modal>div>div:first-child,#bank-modal .bk-head{background:var(--bang)!important;border-bottom:5px solid #b98a55}
+#library-modal>div>div:first-child *,#class-modal>div>div:first-child h2{color:#fff!important}
+.tk-fab{background:var(--phan)!important;color:var(--muc)!important;box-shadow:0 4px 12px #0003}
+#tk-box button{background:var(--bang)!important}
+</style>
 </body></html>
