@@ -25407,11 +25407,15 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var me = function () { try { var s = JSON.parse(localStorage.getItem('matrix_active_session_v1')); return s && s.role === 'HS' ? s.username : ''; } catch (e) { return ''; } };
   var pin = function () { var a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + a[0] % 900000); };
+  /* Mật khẩu xem lại được CHỈ lưu ở nhánh t/ (cần mã giáo viên), không lưu ở nhánh s/ mà học sinh đọc được */
+  var full = function () { try { return !document.body.classList.contains('is-student') && !!CloudSync.getCode(); } catch (e) { return false; } };
+  var vkey = function (u) { return 'hsPass/' + HSAuth.key(u).split('/')[1]; };
   function put(rec, pass) {
     rec.salt = HSAuth.salt();
     return HSAuth.hash(rec.salt, pass).then(function (h) {
       rec.ph = h; rec.ts = Date.now();
-      return api().req('PUT', 's', HSAuth.key(rec.u), rec).then(function () {
+      var keep = full() ? api().req('PUT', 't', vkey(rec.u), pass) : Promise.resolve();
+      return keep.then(function () { return api().req('PUT', 's', HSAuth.key(rec.u), rec); }).then(function () {
         var db = HSAuth.load(); db.users[rec.u] = rec; HSAuth.store(db);
       });
     });
@@ -25445,33 +25449,109 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
   var made = [];
   function manage() {
     if (!cloud()) return box('Hãy bật ĐỒNG BỘ trong Thư viện trước, để tài khoản dùng được trên máy học sinh.');
-    box('<b>Cấp tài khoản học sinh</b><br>Mỗi dòng một em: Họ tên; Lớp (dán 2 cột từ Excel cũng được).<textarea id="tk-in" rows="5" placeholder="Nguyễn Văn An; 12A1"></textarea><button id="tk-add">Tạo tài khoản</button><button id="tk-csv">Tải danh sách vừa tạo</button><table id="tk-list" style="width:100%;margin-top:10px"></table>');
-    $('tk-add').onclick = create; $('tk-csv').onclick = csv; list();
+    box('<b>Tạo 1 tài khoản</b><input id="tk-name" placeholder="Họ và tên"><input id="tk-cls" placeholder="Lớp (VD: 12A1)"><input id="tk-user" placeholder="Tên đăng nhập (bỏ trống: tự đặt)" autocomplete="off" autocapitalize="none"><input id="tk-pw" placeholder="Mật khẩu (bỏ trống: tự sinh 6 số)" autocomplete="off"><button id="tk-one">Tạo tài khoản</button><hr style="margin:12px 0"><b>Tạo nhiều tài khoản</b><br>Mỗi dòng: Họ tên; Lớp; Tên đăng nhập; Mật khẩu (2 mục sau có thể bỏ trống; dán từ Excel cũng được).<textarea id="tk-in" rows="4" placeholder="Nguyễn Văn An; 12A1"></textarea><button id="tk-add">Tạo theo danh sách</button><hr style="margin:12px 0"><button id="tk-all">⬇️ Tải TẤT CẢ tài khoản</button><button id="tk-csv">Tải danh sách vừa tạo</button><button id="tk-fill">Cấp lại MK cho em chưa xem được</button><table id="tk-list" style="width:100%;margin-top:10px"></table>');
+    $('tk-one').onclick = function () {
+      create([['tk-name', 'tk-cls', 'tk-user', 'tk-pw'].map(function (i) { return $(i).value.trim(); })], ['tk-name', 'tk-cls', 'tk-user', 'tk-pw']);
+    };
+    $('tk-add').onclick = function () {
+      create($('tk-in').value.split('\n').filter(function (l) { return l.trim(); })
+        .map(function (l) { return l.split(/[;\t]/).map(function (x) { return x.trim(); }); }), ['tk-in']);
+    };
+    $('tk-all').onclick = exportAll; $('tk-csv').onclick = csv; $('tk-fill').onclick = fill; list();
   }
   function all() { return api().req('GET', 's', 'accounts').then(function (r) { return r || {}; }); }
-  function create() {
-    var rows = $('tk-in').value.split('\n').map(function (l) { return l.split(/[;\t]/).map(function (x) { return x.trim(); }); })
-      .filter(function (r) { return r[0] && r[1]; });
-    if (!rows.length) return msg('Chưa có dòng nào đủ Họ tên và Lớp.');
-    $('tk-add').disabled = true; msg('Đang tạo...');
+  function sorted(o) {
+    return Object.keys(o).map(function (k) { return o[k]; }).filter(function (x) { return x && x.u; })
+      .sort(function (x, y) { return (x.cls + x.name).localeCompare(y.cls + y.name, 'vi'); });
+  }
+  function busy(on) { ['tk-one', 'tk-add', 'tk-all', 'tk-fill'].forEach(function (i) { if ($(i)) $(i).disabled = on; }); }
+  function create(rows, clearIds) {
+    if (!rows.length) return msg('Chưa nhập thông tin.');
+    busy(true); msg('Đang tạo...');
+    var done = 0;
     all().then(function (used) {
-      return rows.reduce(function (p, r) {
+      var taken = {}; Object.keys(used).forEach(function (k) { taken[k] = 1; });
+      /* kiểm tra hết các dòng trước, sai thì không tạo dòng nào */
+      var plan = rows.map(function (r, n) {
+        var where = rows.length > 1 ? 'Dòng ' + (n + 1) + ': ' : '';
+        var name = r[0], cls = r[1], u = (r[2] || '').toLowerCase(), pass = r[3] || '';
+        if (r.length > 4) throw new Error(where + 'thừa cột (mật khẩu không được chứa dấu ;).');
+        if (!name || !cls) throw new Error(where + 'thiếu Họ tên hoặc Lớp.');
+        if (u && !/^[a-z0-9._-]{3,30}$/.test(u)) throw new Error(where + 'tên đăng nhập gồm 3–30 ký tự: chữ không dấu, số, . _ -');
+        if (pass && pass.length < 4) throw new Error(where + 'mật khẩu cần ít nhất 4 ký tự.');
+        if (u) {
+          if (taken[u.replace(/\./g, '_')]) throw new Error(where + 'tên đăng nhập "' + u + '" đã có người dùng.');
+          taken[u.replace(/\./g, '_')] = 1;
+        }
+        return { name: name, cls: cls, u: u, pass: pass || pin() };
+      });
+      plan.forEach(function (x) {
+        if (x.u) return;
+        var w = x.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().split(/\s+/);
+        var base = (w.pop() + w.map(function (c) { return c[0]; }).join('') + '.' + x.cls.toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 26);
+        var u = base, k = 2; while (taken[u.replace(/\./g, '_')]) u = base + k++;
+        x.u = u; taken[u.replace(/\./g, '_')] = 1;
+      });
+      return plan.reduce(function (p, x) {
         return p.then(function () {
-          var w = r[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().split(/\s+/);
-          var base = (w.pop() + w.map(function (x) { return x[0]; }).join('') + '.' + r[1].toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 26);
-          var u = base, k = 2; while (used[u.replace(/\./g, '_')]) u = base + k++;
-          var pass = pin();
-          return put({ u: u, name: r[0], cls: r[1] }, pass).then(function () { used[u.replace(/\./g, '_')] = 1; made.push([r[0], r[1], u, pass]); });
+          return put({ u: x.u, name: x.name, cls: x.cls }, x.pass).then(function () { done++; made.push([x.name, x.cls, x.u, x.pass]); });
         });
-      }, Promise.resolve());
-    }).then(function () { $('tk-add').disabled = false; $('tk-in').value = ''; msg('✅ Đã tạo. Hãy bấm "Tải danh sách vừa tạo" để lưu mật khẩu.'); list(); })
-      .catch(function (e) { $('tk-add').disabled = false; fail(e); });
+      }, Promise.resolve()).then(function () { return plan; });
+    }).then(function (plan) {
+      busy(false); clearIds.forEach(function (i) { if ($(i)) $(i).value = ''; });
+      msg((plan.length === 1 ? '✅ Đã tạo: ' + plan[0].u + ' / ' + plan[0].pass : '✅ Đã tạo ' + done + ' tài khoản.') +
+        (full() ? '' : ' Máy này chưa có mã giáo viên: hãy bấm "Tải danh sách vừa tạo" ngay để giữ mật khẩu.'));
+      list();
+    }).catch(function (e) { busy(false); if (done) list(); fail(e); });
+  }
+  function download(rows, file) {
+    var t = '\ufeff' + [['Họ tên', 'Lớp', 'Tên đăng nhập', 'Mật khẩu']].concat(rows).map(function (r) {
+      return r.map(function (c) { return '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = file; a.click();
   }
   function csv() {
     if (!made.length) return msg('Chưa tạo tài khoản nào trong lần mở trang này.');
-    var t = '\ufeff' + [['Họ tên', 'Lớp', 'Tên đăng nhập', 'Mật khẩu']].concat(made).map(function (r) {
-      return r.map(function (c) { return '"' + String(c).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'tai-khoan-hoc-sinh.csv'; a.click();
+    download(made, 'tai-khoan-vua-tao.csv');
+  }
+  /* Ghép mật khẩu đã lưu với tài khoản; pass = '' nếu chưa lưu hoặc học sinh đã tự đổi */
+  function withPass() {
+    return Promise.all([all(), api().req('GET', 't', 'hsPass')]).then(function (res) {
+      var saved = res[1] || {};
+      return Promise.all(sorted(res[0]).map(function (x) {
+        var p = saved[vkey(x.u).split('/')[1]];
+        if (p == null) return { x: x, pass: '', why: '(chưa lưu - cần cấp lại)' };
+        return HSAuth.hash(x.salt, String(p)).then(function (h) {
+          return h === x.ph ? { x: x, pass: String(p) } : { x: x, pass: '', why: '(HS đã tự đổi)' };
+        });
+      }));
+    });
+  }
+  var noCode = 'Máy này chưa có mã giáo viên. Hãy vào ☁️ Đồng bộ, nhập mã MQT1 rồi thử lại.';
+  function exportAll() {
+    if (!full()) return msg(noCode);
+    busy(true); msg('Đang tải danh sách...');
+    withPass().then(function (a) {
+      busy(false);
+      if (!a.length) return msg('Chưa có tài khoản nào.');
+      download(a.map(function (r) { return [r.x.name, r.x.cls, r.x.u, r.pass || r.why]; }), 'tat-ca-tai-khoan-hoc-sinh.csv');
+      var miss = a.filter(function (r) { return !r.pass; }).length;
+      msg('✅ Đã tải ' + a.length + ' tài khoản' + (miss ? ', trong đó ' + miss + ' em chưa xem được mật khẩu.' : '.'));
+    }).catch(function (e) { busy(false); fail(e); });
+  }
+  function fill() {
+    if (!full()) return msg(noCode);
+    busy(true); msg('Đang kiểm tra...');
+    withPass().then(function (a) {
+      var miss = a.filter(function (r) { return !r.pass; });
+      if (!miss.length) return msg('Mọi tài khoản đều đã xem được mật khẩu.');
+      if (!confirm('Cấp mật khẩu MỚI cho ' + miss.length + ' em?\nMật khẩu cũ của các em này sẽ không dùng được nữa.')) return msg('');
+      return miss.reduce(function (p, r) {
+        return p.then(function () {
+          var pass = pin();
+          return put(r.x, pass).then(function () { made.push([r.x.name, r.x.cls, r.x.u, pass]); });
+        });
+      }, Promise.resolve()).then(function () { msg('✅ Đã cấp lại ' + miss.length + ' mật khẩu. Bấm "Tải TẤT CẢ tài khoản" để lấy file.'); });
+    }).then(function () { busy(false); }, function (e) { busy(false); fail(e); });
   }
   function list() {
     all().then(function (o) {
@@ -25484,7 +25564,7 @@ try { if (!isStu() && !localStorage.getItem(LSK0 + '_c137')) { st.lessons = {}; 
         var x = a[b.dataset.r || b.dataset.d];
         if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Bấm lần nữa'; return; }
         if (b.dataset.r) { var p = pin(); put(x, p).then(function () { made.push([x.name, x.cls, x.u, p]); msg('Mật khẩu mới của ' + x.u + ': ' + p); }).catch(fail); }
-        else api().req('DELETE', 's', HSAuth.key(x.u)).then(list).catch(fail);
+        else api().req('DELETE', 's', HSAuth.key(x.u)).then(function () { if (full()) return api().req('DELETE', 't', vkey(x.u)); }).then(list).catch(fail);
       };
     }).catch(fail);
   }
