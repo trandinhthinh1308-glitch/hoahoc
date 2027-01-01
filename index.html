@@ -19172,7 +19172,7 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
 
         // ---------- Danh sách lớp ----------
         function cmListHtml() {
-            const top = (window.ClassNet ? ClassNet.bannerHtml() : '') + `<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            const top = (window.ClassNet ? ClassNet.bannerHtml() : '') + overdueBannerHtml() + `<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div class="text-[15px] font-bold text-slate-600">Tạo lớp, thêm học sinh, giao đề thi kèm hạn nộp và theo dõi điểm của cả lớp.</div>
                     <button type="button" onclick="cmOpenClassForm(null)" class="cm-btn bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-md" style="font-size:15px;padding:9px 20px">+ Thêm lớp mới</button>
                 </div>`;
@@ -19535,6 +19535,10 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
                         <label class="text-xs font-black text-slate-600">Đổi hạn: <input type="datetime-local" value="${cmTsToInput(a.dueAt)}" onchange="cmSetDue('${a.id}', this.value)" class="cm-inp" style="padding:3px 8px"></label>
                         ${t ? `<button type="button" onclick="exportStudentLink('${t.id}')" class="cm-btn bg-sky-50 text-sky-700 border-sky-300">🔗 Link / QR</button>
                         <button type="button" onclick="openResultsModal('${t.id}')" class="cm-btn bg-indigo-50 text-indigo-700 border-indigo-300">📋 Kết quả chi tiết</button>` : ''}
+                        ${t && isGrade12(t.grade) ? (t.folderId === 'fld_ld12' ? '<span class="cm-chip bg-orange-100 text-orange-800">🧪 Đề của Luyện đề 12</span>'
+                            : t.ld12 ? `<button type="button" onclick="linkLd12('${t.id}', false); cmRender()" class="cm-btn bg-orange-100 text-orange-800 border-orange-300">✓ Đang ở Luyện đề 12 • Gỡ</button>`
+                            : `<button type="button" onclick="linkLd12FromClass('${t.id}')" class="cm-btn bg-orange-50 text-orange-700 border-orange-300">🧪 Đưa vào Luyện đề 12</button>`) : ''}
+                        ${over ? `<button type="button" onclick="openOverdueReport('${cls.id}', '${a.id}')" class="cm-btn bg-amber-100 text-amber-800 border-amber-300">📸 DS chưa làm</button>` : ''}
                         <button type="button" onclick="cmStatsFor('${a.id}')" class="cm-btn bg-teal-50 text-teal-700 border-teal-300">📊 Thống kê</button>
                         <button type="button" onclick="cmRemoveAssign('${a.id}')" class="cm-btn bg-red-50 text-red-600 border-red-200">Thu hồi</button>
                     </div>
@@ -26768,11 +26772,11 @@ window.LD12=(function(){
   function list(){
     var k=plain(box.querySelector('input').value);
     var ds=savedTopics.filter(function(t){
-      return t.folderId===FID && (!isStudentMode||(t.isPublished&&hsGrade()===12)) && plain((t.title||'')+' '+(t.subtitle||'')).indexOf(k)>=0;
+      return inLd12(t) && (!isStudentMode||(t.isPublished&&hsGrade()===12)) && plain((t.title||'')+' '+(t.subtitle||'')).indexOf(k)>=0;
     }).sort(function(a,b){return when(b)-when(a)});
     box.querySelector('.g').innerHTML=ds.map(function(t){
 var q=t.questions||[],id=esc(t.id),giao=isStudentMode&&!!window.ClassNet&&ClassNet.pending().some(function(x){return String(x.t)===String(t.id)}),d=isStudentMode&&!giao&&isDone(t.id),moi=when(t)&&Date.now()-when(t)<7*864e5;
-      return '<div class="c'+(d?' done':'')+'">'+(moi&&!d?'<span class="tag new">ĐỀ MỚI</span>':'')+(d?'<span class="tag ok">✅ Đã làm</span>':'')+(giao?'<span class="tag new">LỚP GIAO</span>':'')+'<h3>'+esc(t.title||t.subtitle)+'</h3><p>'+(q.length?q.length+' câu · ':'')+(Number(t.timeLimit)||50)+' phút</p><p>'+esc(t.subtitle||'')+'</p><button data-id="'+id+'">'+(d?'↻ Làm lại':'▶ Làm bài')+'</button> <button class="tick" data-pdf="'+id+'">⬇ PDF</button>'+(isStudentMode?(giao||tried(t.id)?'':' <button class="tick" data-done="'+id+'">'+(d?'Bỏ đánh dấu':'☐ Đánh dấu đã làm')+'</button>'):' <button data-id="'+id+'" data-edit="1">Sửa</button>')+'</div>';
+      return '<div class="c'+(d?' done':'')+'">'+(moi&&!d?'<span class="tag new">ĐỀ MỚI</span>':'')+(d?'<span class="tag ok">✅ Đã làm</span>':'')+(giao?'<span class="tag new">LỚP GIAO</span>':'')+'<h3>'+esc(t.title||t.subtitle)+'</h3><p>'+(q.length?q.length+' câu · ':'')+(Number(t.timeLimit)||50)+' phút</p><p>'+esc(t.subtitle||'')+'</p><button data-id="'+id+'">'+(d?'↻ Làm lại':'▶ Làm bài')+'</button> <button class="tick" data-pdf="'+id+'">⬇ PDF</button>'+(isStudentMode?(giao||tried(t.id)?'':' <button class="tick" data-done="'+id+'">'+(d?'Bỏ đánh dấu':'☐ Đánh dấu đã làm')+'</button>'):' <button data-id="'+id+'" data-edit="1">Sửa</button> <button class="tick" data-assign="'+id+'">📤 Giao cho lớp</button>'+(t.folderId!==FID?' <button class="tick" data-unlink="'+id+'">Gỡ khỏi Luyện đề</button>':''))+'</div>';
     }).join('')||(isStudentMode&&hsGrade()!==12?'<p>Mục này dành cho học sinh lớp 12.</p>':'<p>Chưa có đề luyện.</p>');
   }
   function build(){
@@ -26782,12 +26786,179 @@ var q=t.questions||[],id=esc(t.id),giao=isStudentMode&&!!window.ClassNet&&ClassN
     box=document.createElement('div');box.id='ld12';box.className='no-print';
     box.innerHTML='<div class="hd"><h2>Luyện đề 12</h2><button data-x="1" title="Về trang chủ">⌂</button><button data-x="1" title="Đóng">✕</button></div><div class="tb"><input placeholder="🔍 Tìm đề (gõ không dấu cũng được)"><button data-new="1">+ TẠO ĐỀ THI MỚI</button></div><div class="g"></div>';
     box.oninput=list;
-    box.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.done){toggle(b.dataset.done);return}if(b.dataset.pdf){DeTai.open(b.dataset.pdf);return}box.style.display='none';if(b.dataset.new){createTopicInFolder(FID);return}if(b.dataset.edit){editTopicFromLibrary(savedTopics.find(function(x){return String(x.id)===b.dataset.id}).id);return}if(!b.dataset.x){var t=savedTopics.find(function(x){return String(x.id)===b.dataset.id});if(t)loadTopic(t.id)}};
+    box.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.done){toggle(b.dataset.done);return}if(b.dataset.pdf){DeTai.open(b.dataset.pdf);return}if(b.dataset.assign){linkAssignDialog(b.dataset.assign,list);return}if(b.dataset.unlink){linkLd12(b.dataset.unlink,false);list();return}box.style.display='none';if(b.dataset.new){createTopicInFolder(FID);return}if(b.dataset.edit){editTopicFromLibrary(savedTopics.find(function(x){return String(x.id)===b.dataset.id}).id);return}if(!b.dataset.x){var t=savedTopics.find(function(x){return String(x.id)===b.dataset.id});if(t)loadTopic(t.id)}};
     (document.getElementById('app-wrapper')||document.body).appendChild(box);
     var side=document.getElementById('left-sidebar');if(side)side.addEventListener('click',function(e){if(!e.target.closest('#btn-luyen12'))box.style.display='none'},true);
   }
   return {open:function(){var old=document.getElementById('ld12');if(old&&old!==box)old.remove();if(!box)build();ensure();publish();box.querySelector('[data-new]').style.display=isStudentMode?'none':'';box.style.display='block';list();if(isStudentMode&&window.hsRefreshClasses)window.hsRefreshClasses().then(list)}};
 })();
+</script>
+<script id="lien-ket-luyen-de-lop">
+/* Liên kết Luyện đề 12 <-> Lớp học: dùng CHUNG một đề (không nhân bản), nên sửa đề ở đâu cũng đổi cả hai */
+function inLd12(t) { return !!t && (t.folderId === 'fld_ld12' || !!t.ld12); }
+function isGrade12(g) { return /(^|\D)12(\D|$)/.test(String(g || '')); }
+
+function linkLd12(topicId, on) {
+    if (isStudentMode) return;
+    const t = savedTopics.find(x => String(x.id) === String(topicId));
+    if (!t) return;
+    t.ld12 = !!on;
+    if (on) t.isPublished = true;
+    t.updatedAt = Date.now();
+    (window.__PRELOADED_LIBRARY__ || []).forEach(x => { if (x.id === t.id) { x.ld12 = t.ld12; x.isPublished = t.isPublished; x.updatedAt = t.updatedAt; } });
+    markTopicLocallyModified(t.id); saveToStorage(); renderLibraryList();
+    try { if (window.CloudSync && CloudSync.schedule) CloudSync.schedule(true); } catch (e) {}
+}
+
+function linkLd12FromClass(topicId) {
+    if (!confirm('Đưa đề này vào Luyện đề 12?\nMọi học sinh lớp 12 sẽ thấy và làm được, kể cả học sinh ngoài lớp này.')) return;
+    linkLd12(topicId, true);
+    cmRender();
+}
+
+function linkAssignDialog(topicId, done) {
+    if (isStudentMode) return;
+    const t = savedTopics.find(x => String(x.id) === String(topicId));
+    if (!t) return;
+    cmLoad();
+    // đề nằm trong thư mục Luyện đề 12 chỉ học sinh khối 12 mở được -> ẩn lớp khối khác
+    const list = classesData.filter(c => { const k = khoiLop(c.name) || khoiLop(c.grade); return t.folderId !== 'fld_ld12' || !k || k === '12'; });
+    if (!list.length) { alert('Chưa có lớp 12 nào. Vào QUẢN LÍ LỚP HỌC để tạo lớp trước.'); return; }
+    const old = document.getElementById('link-assign'); if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'link-assign'; box.className = 'no-print';
+    box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    const inp = 'w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold';
+    box.innerHTML = `<div class="bg-white rounded-2xl p-5 w-full max-w-md space-y-3 text-slate-700" style="max-height:90vh;overflow:auto">
+        <div class="text-lg font-black text-teal-800">📤 Giao đề cho lớp</div>
+        <div class="text-sm font-bold">${_escHtml(t.subtitle || t.title || '')}</div>
+        <div class="space-y-1">${list.map(c => {
+            const has = c.assignments.some(a => a.topicId === t.id);
+            return `<label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" value="${_escHtml(c.id)}"${has ? ' disabled checked' : ''}> ${_escHtml(c.name)}${has ? ' (đã giao)' : ''}</label>`;
+        }).join('')}</div>
+        <label class="block text-xs font-black">Bắt đầu<input data-f="start" type="datetime-local" value="${cmTsToInput(Date.now())}" class="${inp}"></label>
+        <label class="block text-xs font-black">Hạn nộp<input data-f="due" type="datetime-local" value="${cmTsToInput(Date.now() + 7 * 86400000)}" class="${inp}"></label>
+        <label class="block text-xs font-black">Lời nhắn (tuỳ chọn)<input data-f="note" type="text" class="${inp}"></label>
+        <div class="flex justify-end gap-2">
+            <button type="button" data-a="x" class="px-4 py-2 rounded-xl bg-slate-100 font-black text-sm">Đóng</button>
+            <button type="button" data-a="ok" class="px-5 py-2 rounded-xl bg-teal-600 text-white font-black text-sm">Giao</button>
+        </div></div>`;
+    box.addEventListener('click', e => {
+        const a = e.target.dataset && e.target.dataset.a;
+        if (e.target === box || a === 'x') { box.remove(); return; }
+        if (a !== 'ok') return;
+        const ids = [...box.querySelectorAll('input[type=checkbox]:checked:not(:disabled)')].map(c => c.value);
+        if (!ids.length) { alert('Thầy/cô chọn ít nhất một lớp.'); return; }
+        const val = f => box.querySelector(`[data-f="${f}"]`).value;
+        const ts = v => { const n = v ? new Date(v).getTime() : NaN; return isFinite(n) ? n : null; };
+        const path = cmTopicPath(t);
+        ids.forEach(id => {
+            const cls = cmGetClass(id); if (!cls) return;
+            cls.assignments.push({ id: cmUid('asg'), topicId: t.id, topicTitle: t.subtitle, sj: path.sj, g: t.grade || '', fp: path.fp, assignedAt: Date.now(), startAt: ts(val('start')), dueAt: ts(val('due')), note: val('note').trim() });
+        });
+        cmSave();
+        box.remove();
+        if (done) done();
+        alert('Đã giao đề cho ' + ids.length + ' lớp. Học sinh vào mục LỚP HỌC để làm bài.');
+    });
+    document.body.appendChild(box);
+}
+</script>
+<script id="bao-cao-chua-lam">
+/* Báo cáo học sinh CHƯA làm bài khi đã hết hạn nộp: xem trên màn hình để chụp, hoặc tải thành ảnh gửi nhóm lớp */
+function overdueRows(classId, assignId) {
+    const out = [], now = Date.now();
+    classesData.forEach(cls => {
+        if (classId && cls.id !== classId) return;
+        cmSortedAssignments(cls).forEach(a => {
+            if (assignId && a.id !== assignId) return;
+            if (!a.dueAt || now <= a.dueAt || !cls.students.length) return;
+            const missing = cls.students.filter(s => !cmBestResult(cls, s, a)).map(s => s.name);
+            if (missing.length) out.push({ cls: cls.name, title: cmTopicTitle(a), due: a.dueAt, total: cls.students.length, missing });
+        });
+    });
+    return out;
+}
+
+function overdueBannerHtml() {
+    const rows = overdueRows();
+    if (!rows.length) return '';
+    return `<div class="cm-card p-3 mb-4 flex flex-wrap items-center justify-between gap-2" style="border-color:#f59e0b;background:#fffbeb">
+        <div class="text-sm font-black text-amber-800">⏰ Có ${rows.length} đề đã hết hạn còn học sinh chưa làm.</div>
+        <button type="button" onclick="openOverdueReport()" class="cm-btn bg-amber-500 text-white">📸 Xem báo cáo</button></div>`;
+}
+
+function openOverdueReport(classId, assignId) {
+    if (isStudentMode) return;
+    loadStudentResultsFromStorage();
+    const rows = overdueRows(classId, assignId);
+    const old = document.getElementById('overdue-report'); if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'overdue-report'; box.className = 'no-print';
+    box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.65);overflow:auto;padding:16px';
+    const btn = 'px-4 py-2 rounded-xl font-black text-sm';
+    box.innerHTML = `<div class="bg-white rounded-2xl mx-auto p-4 text-slate-800" style="max-width:720px">
+        <div class="flex flex-wrap justify-end gap-2 mb-3">
+            <button type="button" data-a="reload" class="${btn} bg-sky-100 text-sky-800">🔄 Cập nhật</button>
+            ${rows.length ? `<button type="button" data-a="img" class="${btn} bg-teal-600 text-white">🖼 Tải ảnh</button>` : ''}
+            <button type="button" data-a="x" class="${btn} bg-slate-100">Đóng</button>
+        </div>
+        <div class="text-center text-xl font-black text-red-700 uppercase">Danh sách học sinh chưa làm bài</div>
+        <div class="text-center text-xs font-bold text-slate-500 mb-3">Tính đến ${cmFmtDate(Date.now())}</div>
+        ${rows.map(r => `<div class="border-2 border-amber-300 rounded-xl p-3 mb-3">
+            <div class="font-black text-base">Lớp ${_escHtml(r.cls)} • ${_escHtml(r.title)}</div>
+            <div class="text-xs font-bold text-slate-600 mb-2">Hạn nộp: ${cmFmtDate(r.due)} • Chưa làm: <span class="text-red-600">${r.missing.length}/${r.total}</span></div>
+            <ol style="columns:2 220px;list-style:decimal;padding-left:22px">${r.missing.map(n => `<li class="text-sm font-bold">${_escHtml(n)}</li>`).join('')}</ol>
+        </div>`).join('') || '<div class="text-center font-black text-green-700 py-6">🎉 Không có học sinh nào trễ hạn.</div>'}
+    </div>`;
+    box.addEventListener('click', e => {
+        const a = e.target.dataset && e.target.dataset.a;
+        if (e.target === box || a === 'x') box.remove();
+        else if (a === 'img') downloadOverdueImage(rows);
+        else if (a === 'reload') {
+            e.target.textContent = '⏳ Đang cập nhật...';
+            try { if (window.CloudSync && CloudSync.schedule) CloudSync.schedule(true); } catch (err) {}
+            setTimeout(() => { if (box.isConnected) openOverdueReport(classId, assignId); }, 3000);
+        }
+    });
+    document.body.appendChild(box);
+}
+
+function downloadOverdueImage(rows) {
+    const W = 900, ops = [];
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    let y = 20;
+    const put = (text, size, color, x, center) => { ops.push({ text, size, color, x: x || 40, y: y + size, center }); };
+    const font = n => `bold ${n}px Arial, sans-serif`;
+    // xuống dòng cho tên đề dài
+    const wrap = (text, size) => {
+        g.font = font(size);
+        const lines = ['']; String(text).split(/\s+/).forEach(w => {
+            const t = (lines[lines.length - 1] + ' ' + w).trim();
+            if (g.measureText(t).width > W - 80 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t;
+        });
+        return lines;
+    };
+    put('DANH SÁCH HỌC SINH CHƯA LÀM BÀI', 30, '#b91c1c', W / 2, true); y += 42;
+    put('Tính đến ' + cmFmtDate(Date.now()), 18, '#64748b', W / 2, true); y += 40;
+    rows.forEach(r => {
+        wrap(`Lớp ${r.cls} • ${r.title}`, 24).forEach(l => { put(l, 24, '#0f172a'); y += 32; });
+        put(`Hạn nộp: ${cmFmtDate(r.due)} • Chưa làm: ${r.missing.length}/${r.total}`, 18, '#b45309'); y += 32;
+        const half = Math.ceil(r.missing.length / 2);
+        for (let i = 0; i < half; i++) {
+            [i, i + half].forEach((k, col) => { if (k < r.missing.length) put(`${k + 1}. ${r.missing[k]}`, 20, '#0f172a', 50 + col * 420); });
+            y += 30;
+        }
+        y += 24;
+    });
+    cv.width = W; cv.height = y + 10;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    ops.forEach(o => { g.font = font(o.size); g.fillStyle = o.color; g.textAlign = o.center ? 'center' : 'left'; g.fillText(o.text, o.x, o.y); });
+    const a = document.createElement('a');
+    a.href = cv.toDataURL('image/png');
+    a.download = 'Chua_lam_bai.png';
+    document.body.appendChild(a); a.click(); a.remove();
+}
 </script>
 <script id="hs-nhac-bai">
 (function(){
@@ -26801,9 +26972,9 @@ var q=t.questions||[],id=esc(t.id),giao=isStudentMode&&!!window.ClassNet&&ClassN
   b[1].onclick=function(){hidden=true;bar.style.display='none'};
   var load=window.loadTopic;
   if(load)window.loadTopic=function(id){
-    if(checking()&&savedTopics.some(function(x){return String(x.id)===String(id)&&x.folderId==='fld_ld12'})){wait();return}
+    if(checking()&&savedTopics.some(function(x){return String(x.id)===String(id)&&inLd12(x)})){wait();return}
     var p=todo(),t=p.length&&savedTopics.find(function(x){return String(x.id)===String(id)});
-    if(t&&t.folderId==='fld_ld12'&&!p.some(function(x){return String(x.t)===String(id)})){showWarn(p);return}
+    if(t&&inLd12(t)&&!p.some(function(x){return String(x.t)===String(id)})){showWarn(p);return}
     hidden=true;bar.style.display='none';return load.apply(this,arguments)
   };
   var home=window.goHome;
