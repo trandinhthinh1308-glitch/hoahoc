@@ -113,6 +113,22 @@
     
     <meta name="description" content="Quản lý đề thi và giao đề thi tự học cho học sinh">
     <title>ChemAT</title>
+<!-- Man hinh cho: che giao dien cu khi trang dang tai -->
+<style id="boot-splash-css">
+@media screen {
+  html:not(.boot-ready) body { visibility: hidden; }
+  html:not(.boot-ready)::after { content: "Đang tải..."; position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: #eff6ff; color: #1e3a8a; font: 700 18px Roboto, Arial, sans-serif; }
+}
+</style>
+<script id="boot-splash-js">
+(function () {
+  var root = document.documentElement;
+  root.classList.remove('boot-ready');
+  function show() { root.classList.add('boot-ready'); }
+  window.addEventListener('load', function () { setTimeout(show, 600); });
+  setTimeout(show, 6000);
+})();
+</script>
     <!-- CODE92: Học sinh trên điện thoại - Lớp học của tôi: "Bắt đầu" và "Hạn nộp" tự nằm trên 1 hàng; nút "Làm lại"/"Xem kết quả" thấp hơn. -->
     <!-- CODE91: Học sinh trên điện thoại: (1) "Lớp học của tôi" - tiêu đề + nút Trang chủ + Đóng nằm trên 1 hàng, khung toàn màn hình; (2) Thư viện: bỏ nút "Quay lại" (dùng đường dẫn THƯ VIỆN › ... hoặc nút X); (3) Hoàn thiện cho GitHub Pages. -->
     <!-- CODE90: (1) Học sinh làm lại nhiều lần: giáo viên thấy ĐỦ mọi lần làm (số lần + chi tiết từng lần, chọn cách tính điểm Mới nhất / Cao nhất / Lần đầu); (2) Điện thoại: 5 nút lệnh của lớp xếp 2 hàng; (3) Hoàn thiện cho GitHub Pages. -->
