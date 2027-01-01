@@ -11843,11 +11843,43 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
         // ============================================================
         // [CODE17] XEM TRƯỚC / CHỈNH SỬA / NẠP – 3 DẠNG CÂU HỎI (Word & PDF)
         // ============================================================
+        // Khung vàng: dựng theo đáp án HIỆN TẠI (gọi lại mỗi khi giáo viên chọn / gõ đáp án)
+        function renderImportReport(kind) {
+            const reportEl = document.getElementById(`${kind}-import-report`);
+            if (!reportEl) return;
+            const draft = getImportDraft(kind);
+            const rep = draft.report || { skipped: [], warnings: [] };
+            const unresolved = draft.filter(q => !q.detectedByStyle).length;
+            const saLong = !editorSaFree() && draft.some(q => qType(q) === 'sa' && String(q.shortAnswer || '').length > 4);
+            const items = [];
+            let alert = false;
+            if (unresolved > 0) {
+                alert = true;
+                items.push(`<p>⚠ <b>${unresolved}</b> câu chưa xác định được đáp án đúng. Phần I: bấm A/B/C/D (hoặc “Nhập nhanh đáp án”); Phần II: bấm Đúng/Sai ở từng ý; Phần III: nhập đáp án vào ô “Trả lời”.</p>`);
+            }
+            (rep.warnings || []).forEach(w => {
+                const text = String(w).replace(/^⚠\s*/, '');
+                // các câu nhắc "thiếu đáp án" lập lúc đọc file: đã có dòng đếm ở trên thay thế
+                if (/^Phần (?:I|III): .*(?:CHƯA có đáp án|chưa tìm thấy dòng)|^Phần II: .*chưa thấy ý nào/.test(text)) return;
+                if (!saLong && /dài hơn 4 ký tự/.test(text)) return;
+                if (!unresolved && /chưa xác định được đáp án đúng/.test(text)) return;
+                const info = /^(?:Đã (?:nhận diện|lấy đáp án)|📘)/.test(text);
+                if (!info) alert = true;
+                items.push(`<p>${info ? 'ℹ️' : '⚠'} ${impEsc(text)}</p>`);
+            });
+            if ((rep.skipped || []).length > 0) {
+                alert = true;
+                items.push(`<details class="mt-1"><summary class="cursor-pointer font-black">Xem ${rep.skipped.length} khối chưa nạp được</summary><ul class="list-disc pl-5 mt-1 space-y-0.5">${rep.skipped.slice(0, 30).map(s => `<li>${impEsc(s)}…</li>`).join('')}</ul></details>`);
+            }
+            reportEl.innerHTML = items.join('');
+            // không còn gì cần kiểm tra thì ẩn cả khung vàng
+            reportEl.classList.toggle('hidden', !alert);
+        }
+
         function renderImportPreview(kind) {
             const draft = getImportDraft(kind);
             const listEl = document.getElementById(`${kind}-preview-list`);
             const badgeEl = document.getElementById(`${kind}-preview-badge`);
-            const reportEl = document.getElementById(`${kind}-import-report`);
             if (!listEl) return;
 
             const T = kind === 'pdf'
@@ -11855,7 +11887,6 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
                 : { title: 'text-blue-800', on: 'bg-emerald-600 text-yellow-300 border-emerald-700', dot: 'bg-yellow-300 text-emerald-900' };
             const optLabels = ['A', 'B', 'C', 'D'];
             const resolved = draft.filter(q => q.detectedByStyle).length;
-            const unresolved = draft.length - resolved;
             const cnt = countByType(draft);
             const counters = { mc: 0, tf: 0, sa: 0 };
 
@@ -11863,22 +11894,7 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
                 badgeEl.textContent = `${draft.length} câu • I: ${cnt.mc} • II: ${cnt.tf} • III: ${cnt.sa} (${resolved} đã có đáp án)`;
             }
 
-            if (reportEl) {
-                const rep = draft.report || { skipped: [], warnings: [] };
-                let html = '';
-                if (draft.length > 0 && unresolved > 0) {
-                    html += `<p>⚠ <b>${unresolved}</b> câu chưa xác định được đáp án đúng. Phần I: bấm A/B/C/D (hoặc “Nhập nhanh đáp án”); Phần II: bấm Đúng/Sai ở từng ý; Phần III: nhập đáp án vào ô “Trả lời”.</p>`;
-                }
-                (rep.warnings || []).forEach(w => {
-                    const info = /^Đã nhận diện/.test(w);
-                    html += `<p>${info ? 'ℹ️' : '⚠'} ${impEsc(String(w).replace(/^⚠\s*/, ''))}</p>`;
-                });
-                if ((rep.skipped || []).length > 0) {
-                    html += `<details class="mt-1"><summary class="cursor-pointer font-black">Xem ${rep.skipped.length} khối chưa nạp được</summary><ul class="list-disc pl-5 mt-1 space-y-0.5">${rep.skipped.slice(0, 30).map(s => `<li>${impEsc(s)}…</li>`).join('')}</ul></details>`;
-                }
-                reportEl.innerHTML = html;
-                reportEl.classList.toggle('hidden', !html);
-            }
+            renderImportReport(kind);
 
             if (draft.length === 0) {
                 const hint = kind === 'pdf'
@@ -12015,6 +12031,7 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
             if (!q) return;
             q.shortAnswer = String(val == null ? '' : val).trim();
             q.detectedByStyle = q.shortAnswer !== '';
+            renderImportReport(kind);
             // cập nhật nhãn và viền thẻ tại chỗ (không vẽ lại cả danh sách để ô đang gõ không mất con trỏ)
             const statusEl = document.getElementById(`${kind}-prev-status-${qIdx}`);
             if (statusEl) {
