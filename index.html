@@ -10688,15 +10688,20 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
             });
         }
 
+        // Trả về true khi ĐÃ ghi xong vào IndexedDB
         async function saveToIndexedDB(topics, deletedIds = deletedTopicIds) {
             try {
                 const db = await openIndexedDB();
-                if (!db) return;
+                if (!db) return false;
                 const tx = db.transaction(DB_STORE, 'readwrite');
                 const store = tx.objectStore(DB_STORE);
                 store.put({ key: 'saved_topics', data: topics });
                 store.put({ key: 'deleted_topic_ids', data: deletedIds });
-            } catch (e) {}
+                return await new Promise(resolve => {
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = tx.onabort = () => resolve(false);
+                });
+            } catch (e) { return false; }
         }
 
         async function loadFromIndexedDB() {
@@ -10863,44 +10868,60 @@ body :is(#questions-container, .qc-live) .q-sa-row .q-sa-box.q-sa-free.q-sa-free
                 ? mergeTopicLists(preloaded, [], deletedTopicIds)
                 : mergeTopicLists(preloaded, localTopics, deletedTopicIds);
 
-            try {
-                localStorage.setItem('matrix_quiz_topics_v2', JSON.stringify(savedTopics));
-                localStorage.setItem('matrix_deleted_topic_ids_v2', JSON.stringify(deletedTopicIds));
-            } catch (e) {}
-
             updateLibraryCountersUI();
 
             if (isNewPreloadedBuild) {
-                saveToIndexedDB(savedTopics, deletedTopicIds);
+                persistTopics();
             } else {
-                loadFromIndexedDB().then(idbResult => {
+                // Đề nhiều thì chỉ nằm trong IndexedDB: chưa đọc xong thì KHÔNG được ghi đè
+                topicsHydrated = false;
+                let hasLocalCopy = false;
+                try { hasLocalCopy = !!localStorage.getItem('matrix_quiz_topics_v2') && localTopics.length > 0; } catch (e) {}
+                topicsReady = loadFromIndexedDB().then(idbResult => {
+                    // đọc lỗi mà máy không còn bản chép nào khác -> giữ nguyên IndexedDB, không ghi
+                    if (!idbResult && !hasLocalCopy && window.indexedDB) return;
                     if (idbResult) {
                         if (Array.isArray(idbResult.deletedIds)) {
                             deletedTopicIds = mergeDeletedIds(deletedTopicIds, idbResult.deletedIds);
                         }
-                        if (Array.isArray(idbResult.topics)) {
-                            savedTopics = mergeTopicLists(savedTopics, idbResult.topics, deletedTopicIds);
-                        } else {
-                            savedTopics = mergeTopicLists(savedTopics, [], deletedTopicIds);
-                        }
-                        try {
-                            localStorage.setItem('matrix_quiz_topics_v2', JSON.stringify(savedTopics));
-                            localStorage.setItem('matrix_deleted_topic_ids_v2', JSON.stringify(deletedTopicIds));
-                        } catch (err) {}
-                        saveToIndexedDB(savedTopics, deletedTopicIds);
-                        updateLibraryCountersUI();
-                        renderLibraryList();
+                        savedTopics = mergeTopicLists(savedTopics, Array.isArray(idbResult.topics) ? idbResult.topics : [], deletedTopicIds);
                     }
+                    topicsHydrated = true;
+                    persistTopics();
+                    updateLibraryCountersUI();
+                    renderLibraryList();
+                    // link ?id=... trỏ tới đề chỉ có trong IndexedDB
+                    const id = new URLSearchParams(location.search).get('id');
+                    if (id && currentTopicId !== id && savedTopics.some(t => t.id === id)) checkAndLoadStudentModeFromURL();
                 });
             }
         }
 
+        // Thư viện nhỏ: vẫn chép thêm vào localStorage. Lớn hơn ngưỡng: chỉ để ở IndexedDB, nhường chỗ cho lớp và kết quả
+        const TOPICS_LOCAL_LIMIT = 1000000;
+        var topicsHydrated = true;
+        var topicsReady = Promise.resolve();
+
+        function persistTopics() {
+            const KEY = 'matrix_quiz_topics_v2';
+            const json = JSON.stringify(savedTopics);
+            const writeLocal = () => {
+                try { localStorage.setItem(KEY, json); return true; } catch (e) { return false; }
+            };
+            try { localStorage.setItem('matrix_deleted_topic_ids_v2', JSON.stringify(deletedTopicIds)); } catch (e) {}
+            const small = json.length <= TOPICS_LOCAL_LIMIT;
+            const wrote = small && writeLocal();
+            saveToIndexedDB(savedTopics, deletedTopicIds).then(ok => {
+                if (wrote) return;
+                // chỉ bỏ bản chép khi IndexedDB chắc chắn đã ghi xong; IndexedDB lỗi thì quay về localStorage
+                if (ok) { try { localStorage.removeItem(KEY); } catch (e) {} }
+                else if (!small) writeLocal();
+            });
+        }
+
         function saveToStorage() {
-            try {
-                localStorage.setItem('matrix_quiz_topics_v2', JSON.stringify(savedTopics));
-                localStorage.setItem('matrix_deleted_topic_ids_v2', JSON.stringify(deletedTopicIds));
-            } catch (e) {}
-            saveToIndexedDB(savedTopics, deletedTopicIds);
+            if (!topicsHydrated) { topicsReady.then(() => { if (topicsHydrated) saveToStorage(); }); return; }
+            persistTopics();
             updateLibraryCountersUI();
         }
 
