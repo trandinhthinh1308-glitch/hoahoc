@@ -20733,7 +20733,7 @@ html[data-home-theme="toi"] #code83-home .hp-banner{background-image:linear-grad
     function fest() { var id = mode === 'auto' ? festOf(new Date()) : (mode === 'off' ? '' : mode); return FESTS[id] || null; }
 
     var KW = 'matrix_home_city_v1', KWC = 'matrix_home_weather_v1';
-    var CITIES = [['Hà Nội', 21.03, 105.85], ['TP. Hồ Chí Minh', 10.82, 106.63], ['Đà Nẵng', 16.05, 108.2], ['Hải Phòng', 20.86, 106.68], ['Cần Thơ', 10.04, 105.75], ['Huế', 16.46, 107.59], ['Vinh', 18.67, 105.68], ['Nha Trang', 12.24, 109.19], ['Đà Lạt', 11.94, 108.44], ['Buôn Ma Thuột', 12.68, 108.04]];
+    var CITIES = [['Hà Nội', 21.03, 105.85], ['TP. Hồ Chí Minh', 10.82, 106.63], ['Đà Nẵng', 16.05, 108.2], ['Hải Phòng', 20.86, 106.68], ['Cần Thơ', 10.04, 105.75], ['Huế', 16.46, 107.59], ['Vinh', 18.67, 105.68], ['Nha Trang', 12.24, 109.19], ['Đà Lạt', 11.94, 108.44], ['Buôn Ma Thuột', 12.68, 108.04], ['Quy Nhơn', 13.78, 109.22], ['Quảng Ngãi', 15.12, 108.8]];
     var city = Math.min(CITIES.length - 1, Math.max(0, +get(KW) || 0)), wBusy = false, wFail = 0;
     function wKind(code) { if (code >= 95) return ['⛈️', 'Dông', 'rain']; if (code >= 51 && code < 70 || code >= 80 && code < 95) return ['🌧️', 'Có mưa', 'rain']; if (code === 45 || code === 48) return ['🌫️', 'Sương mù', '']; if (code >= 2) return ['☁️', 'Nhiều mây', '']; return ['☀️', 'Trời đẹp', '']; }
     function wData() { try { var o = JSON.parse(get(KWC) || 'null'); if (o && o.city === city && Date.now() - o.ts < 3 * 3600e3) return o; } catch (e) {} return null; }
